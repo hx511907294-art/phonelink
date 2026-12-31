@@ -1,9 +1,8 @@
 name: iOS
 
 on:
-  push:
-    branches: [main]
-    paths: ['ios/**', 'scripts/build-ios.sh', '.github/workflows/ios.yml']
+  # 不随 main 推送触发：macOS runner 排队较久，会拖住等待全部 CI 的服务端上线
+  workflow_dispatch:
   pull_request:
     paths: ['ios/**', 'scripts/build-ios.sh', '.github/workflows/ios.yml']
   workflow_call:

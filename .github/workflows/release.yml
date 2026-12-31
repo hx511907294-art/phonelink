@@ -25,15 +25,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-ios:
-    name: Build iOS IPA
-    uses: ./.github/workflows/ios.yml
-    permissions:
-      contents: read
-
   build-and-release:
     name: Test, Build APKs & Publish Release
-    needs: build-ios
     runs-on: ubuntu-latest
     outputs:
       tag_name: ${{ steps.pkg.outputs.tag_name }}
@@ -103,12 +96,6 @@ jobs:
               | grep -qi "certificate SHA-256 digest: $EXPECTED_CERT_SHA256"
           done
 
-      - name: Download unsigned iOS IPA
-        uses: actions/download-artifact@v4
-        with:
-          name: ios-ipa
-          path: ios-ipa
-
       - name: Package release assets and checksums
         id: pkg
         run: |
@@ -124,11 +111,10 @@ jobs:
           cp client/app/build/outputs/apk/debug/app-debug.apk "release-assets/phonelink-client-v${CLIENT_VER}.apk"
           cp host/app/build/outputs/apk/debug/app-debug.apk "release-assets/phonelink-host-v${HOST_VER}.apk"
           cp scripts/activate-host.sh "release-assets/activate-host.sh"
-          cp ios-ipa/*.ipa release-assets/
 
           (
             cd release-assets
-            sha256sum "phonelink-client-v${CLIENT_VER}.apk" "phonelink-host-v${HOST_VER}.apk" activate-host.sh phonelink-ios-v*-unsigned.ipa > SHA256SUMS.txt
+            sha256sum "phonelink-client-v${CLIENT_VER}.apk" "phonelink-host-v${HOST_VER}.apk" activate-host.sh > SHA256SUMS.txt
           )
 
           echo "client_ver=${CLIENT_VER}" >> "$GITHUB_OUTPUT"
@@ -161,7 +147,7 @@ jobs:
               ```
             - **主力机客户端 APK**：`phonelink-client-v${{ steps.pkg.outputs.client_ver }}.apk`（Android 全厂商保活引导 + 锁屏全屏来电 + WebView 控制台）
             - **备用机托管端 APK**：`phonelink-host-v${{ steps.pkg.outputs.host_ver }}.apk`（`arm64-v8a`，插卡备用机特权进程；安装后需通过 USB 执行 `adb shell "$(cat activate-host.sh)"` 激活）
-            - **iPhone 客户端 IPA（实验性）**：`phonelink-ios-v*-unsigned.ipa`（iOS 16+，未签名，需自行签名或侧载；使用限制见 README）
+            - **iPhone 客户端 IPA（实验性）**：`phonelink-ios-v*-unsigned.ipa`（iOS 16+，未签名，需自行签名或侧载；使用限制见 README；由独立任务构建，稍晚于其他文件出现）
             - **校验文件**：`SHA256SUMS.txt`
             - **升级提示**：v1.0.4 及更早版本的 APK 签名不固定，从这些版本升级需先卸载旧版；之后的版本可直接覆盖安装。
 
@@ -170,8 +156,28 @@ jobs:
             release-assets/phonelink-client-v*.apk
             release-assets/phonelink-host-v*.apk
             release-assets/activate-host.sh
-            release-assets/phonelink-ios-v*-unsigned.ipa
             release-assets/SHA256SUMS.txt
+
+  build-ios:
+    name: Build iOS IPA
+    uses: ./.github/workflows/ios.yml
+    permissions:
+      contents: read
+
+  # 独立附加 IPA，macOS runner 排队或 iOS 构建失败不影响 APK 与镜像发布
+  attach-ios:
+    name: Attach IPA to Release
+    needs: [build-and-release, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-ipa
+          path: ios-ipa
+      - run: gh release upload "$TAG" ios-ipa/*.ipa --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build-and-release.outputs.tag_name }}
 
   publish-docker:
     name: Build & Push Docker Image (GHCR)
