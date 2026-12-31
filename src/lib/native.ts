@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ThemeMode } from './theme';
 
+export type NativePlatform = 'android' | 'ios';
+
 export interface NativeStatus {
   isNative: boolean;
+  platform: NativePlatform;
   enabled: boolean;
   connected: boolean;
   statusText: string;
@@ -13,6 +16,8 @@ export interface NativeStatus {
 
 interface PhoneLinkNativeBridge {
   isNative?: () => boolean;
+  /** 仅 iOS 外壳提供；缺省视为 Android。 */
+  getPlatform?: () => NativePlatform;
   getVersionName?: () => string;
   getOrigin?: () => string;
   getUsername?: () => string;
@@ -40,6 +45,7 @@ function readInitialNative(): NativeStatus {
   if (!bridge || typeof bridge.isNative !== 'function' || !bridge.isNative()) {
     return {
       isNative: false,
+      platform: 'android',
       enabled: false,
       connected: false,
       statusText: '',
@@ -50,6 +56,7 @@ function readInitialNative(): NativeStatus {
   }
   return {
     isNative: true,
+    platform: bridge.getPlatform?.() ?? 'android',
     enabled: Boolean(bridge.isKeepAliveEnabled?.()),
     connected: Boolean(bridge.isKeepAliveConnected?.()),
     statusText: bridge.getKeepAliveStatus?.() || '',
@@ -91,6 +98,11 @@ export function isNativeApp(): boolean {
   }
 }
 
+/** iOS 外壳无法切换 WebKit 通话的音频路由，因此不提供免提接口。 */
+export function canToggleNativeSpeakerphone(): boolean {
+  return isNativeApp() && typeof window.PhoneLinkNative?.setSpeakerphoneOn === 'function';
+}
+
 export function getNativeSpeakerphone(): boolean {
   try {
     return Boolean(window.PhoneLinkNative?.isSpeakerphoneOn?.());
@@ -119,6 +131,7 @@ export function useNativeBridge(): NativeStatus {
     window.__phonelinkNativeStatus = payload => {
       setStatus(cur => ({
         isNative: true,
+        platform: cur.platform,
         enabled: payload.enabled ?? cur.enabled,
         connected: payload.connected ?? cur.connected,
         statusText: payload.statusText ?? cur.statusText,
