@@ -34,6 +34,8 @@ export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk
 ./scripts/build-client.sh      # 产出 client/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+默认使用本机 Android debug 密钥签名。设置 `PHONELINK_SIGNING_KEYSTORE_BASE64`（PKCS12 密钥库的 Base64，别名 `phonelink`）与 `PHONELINK_SIGNING_PASSWORD` 后改用固定签名；GitHub Release 通过同名 Actions Secrets 注入。签名不同的 APK 无法互相覆盖安装。
+
 本地构建 Docker 镜像：
 
 ```bash

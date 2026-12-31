@@ -77,10 +77,24 @@ jobs:
           java -cp /tmp/java-tests/smsconfirm SmsConfirmPolicyTest
 
       - name: Build Android Client & Host APKs
+        env:
+          PHONELINK_SIGNING_KEYSTORE_BASE64: ${{ secrets.PHONELINK_SIGNING_KEYSTORE_BASE64 }}
+          PHONELINK_SIGNING_PASSWORD: ${{ secrets.PHONELINK_SIGNING_PASSWORD }}
         run: |
           chmod +x scripts/build-client.sh scripts/build-host.sh client/gradlew host/gradlew
           ./scripts/build-client.sh
           ./scripts/build-host.sh
+
+      - name: Verify APK signing certificate
+        if: github.repository == 'shellus/phonelink'
+        env:
+          EXPECTED_CERT_SHA256: f3d1d85a8b09cc1dc5827e1bcd71a96932260428e900ecbb69c90893c3563f9f
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)"
+          for app in client host; do
+            "$APKSIGNER" verify --print-certs "$app/app/build/outputs/apk/debug/app-debug.apk" | tee /dev/stderr \
+              | grep -qi "certificate SHA-256 digest: $EXPECTED_CERT_SHA256"
+          done
 
       - name: Package release assets and checksums
         id: pkg
@@ -134,6 +148,7 @@ jobs:
             - **主力机客户端 APK**：`phonelink-client-v${{ steps.pkg.outputs.client_ver }}.apk`（Android 全厂商保活引导 + 锁屏全屏来电 + WebView 控制台）
             - **备用机托管端 APK**：`phonelink-host-v${{ steps.pkg.outputs.host_ver }}.apk`（`arm64-v8a`，插卡备用机特权进程；安装后需通过 USB 执行 `adb shell "$(cat activate-host.sh)"` 激活）
             - **校验文件**：`SHA256SUMS.txt`
+            - **升级提示**：v1.0.4 及更早版本的 APK 签名不固定，从这些版本升级需先卸载旧版；之后的版本可直接覆盖安装。
 
             > 所有 Release 产物均在 GitHub Actions 洁净环境中构建，不包含任何私有服务器地址或凭据。
           files: |

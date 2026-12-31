@@ -54,4 +54,5 @@
 
 - 运行 `npm test` 与 `npm run build` 确认通过；涉及 Java 代码变更时同步运行 `tests/java/` 单元测试及对应 APK 构建脚本。
 - 检查 `git diff --cached` 确保不包含真实域名、IP、端口、令牌、序列号或调试残留。
+- 两端 APK 签名统一由 `scripts/signing.gradle` 处理，Release 使用固定密钥并在发布前校验证书指纹；禁止更换该密钥或绕过校验，否则已安装用户无法覆盖升级。
 - 推送版本标签触发 `.github/workflows/release.yml` 构建预构建 APK 与多架构 GHCR 镜像时，必须显式推送具体标签（如 `git push origin v1.0.1`），**严禁执行 `git push --tags`**。

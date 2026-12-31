@@ -148,6 +148,8 @@ adb shell content call --uri content://app.phonelink.host.bridge --method deacti
 - 直接从 [GitHub Releases](https://github.com/shellus/phonelink/releases/latest) 下载 `phonelink-client-v*.apk` 安装；
 - 或用浏览器登录已部署的网页控制台，进入底部「设置 → 下载 Android 保活客户端」直接下载（GHCR 镜像已内置对应版本 APK，后续可在「设置 → 检查更新」一键覆盖升级）。
 
+> v1.0.4 及更早 Release 的 APK 签名不固定，从这些版本升级客户端或托管端时需先卸载旧版再安装；之后的 Release 使用固定签名，可直接覆盖升级。
+
 首次打开客户端输入服务端地址与管理员账号密码登录；随后进入底部「设置 → 后台保活与锁屏来电引导」按当前机型完成 4 项系统保活配置（电池无限制、自启动/后台管理、锁屏显示或悬浮窗、全屏来电通知），并在最近任务中锁定应用，最后点击「5 秒后触发锁屏来电测试」锁屏验证即可。
 
 ## 从源码开发、构建与 API
