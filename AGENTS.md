@@ -2,7 +2,7 @@
 
 ## 核心边界
 
-- 本仓库统一维护服务端（`server/`）、PWA 前端（`src/`）、Android 托管 APK（`host/`、`bridge/telephony/`）与 Android 主力机保活壳 APK（`client/`）。
+- 本仓库统一维护服务端（`server/`）、PWA 前端（`src/`）、Android 托管 APK（`host/`、`bridge/telephony/`）、Android 主力机保活壳 APK（`client/`）与 iPhone 客户端（`ios/`）。
 - 仅支持双向短信与人与电话的双向语音；禁止引入 GPT 代为通话、通话字幕存储、邮件通知或跨项目通知耦合。
 - 所有数据表、API、WebSocket 事件和配置必须保持多线路（`hostId`）隔离，禁止写死单设备逻辑。
 - **SIM ICCID 与 `profileId` 兼容**：19 位实体 SIM 卡（如国内移动、联通）在 `EF_ICCID` BCD 编码末尾常带十六进制填充字符 `F`（或厂商十六进制字符 `A-F`）。所有 ICCID 校验（`[0-9A-Fa-f]{18,22}`）、`profileId` 校验（允许大小写字母）与订阅比对（`sameIccid` / `equalsIgnoreCase`）必须兼容十六进制字符且大小写不敏感，禁止假设 ICCID 仅含十进制数字或将既有 `profileId` 强制转小写。
@@ -41,6 +41,15 @@
 - 每次发版必须递增 `client/app/build.gradle` 中的 `versionCode` 与 `versionName`，服务端 `/api/client/apk` 动态返回 `phonelink-client-v<versionName>.apk`，禁止使用固定无版本号文件名导致系统自动加 `(1)` 后缀；外壳内「设置」页必须提供「检查更新」交互（对比本地 `getVersionName()` 与服务端版本，仅在存在新版本且用户点击确认后才触发下载，已是最新时仅提示不下载）。
 - WebView 必须设置 `View.OVER_SCROLL_NEVER`（且 CSS 设置 `overscroll-behavior-y: none`），防止 Android 12+ 弹性过滚拉伸底部导航栏。
 - 应用图标使用标准 Android Adaptive Icon（`mipmap-anydpi-v26/ic_launcher.xml`），保持与 PWA `public/icon.svg` 视觉一致，禁止自带额外外圈图形。
+
+## iPhone 客户端（`ios/`）约束
+
+- 只产出未签名 IPA 供用户自签或侧载：禁止使用推送、时效性通知等需要付费账号的权限，也禁止引入 APNs 或第三方推送；不得把任何证书、描述文件或 Team ID 写入仓库。
+- 控制台与通话复用网页，原生层只负责登录、`/ws/client` 长连接、静音音频保活与本地通知。禁止在沿用网页通话时单独接入 CallKit：两者会争抢音频会话，接入 CallKit 必须同时把通话媒体改为原生 WebRTC。
+- 注入的 `window.PhoneLinkNative` 与 Android 外壳保持同名同义，以 `getPlatform()` 返回 `ios` 区分。WKWebView 桥接没有同步返回值，读取类方法返回状态快照；未提供的能力（如免提切换）直接不注入，由网页按能力是否存在隐藏入口。
+- 网页在前台时由原生通知负责提示音，通话中禁止整页跳转（会断开 WebRTC）。来电通知只有在对应线路仍在振铃或状态未知时才携带 `autoAnswer=1`。
+- 登录与令牌规则同 Android 外壳：`persistent: true` 换取设备令牌，禁止保存明文密码；令牌文件须在锁屏后可读且不进入备份。
+- 发版递增 `ios/PhoneLink.xcodeproj` 中的 `MARKETING_VERSION` 与 `CURRENT_PROJECT_VERSION`（Debug 与 Release 两处）。
 
 ## 前端交互与 UI 约束（`src/`）
 
