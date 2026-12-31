@@ -282,7 +282,7 @@ public class IncomingCallActivity extends Activity {
             if (vibrator != null) vibrator.cancel();
         } catch (Exception ignored) {
         }
-        AudioRouteHelper.restoreNormal(this);
+        AudioRouteHelper.stopRingtone(this);
     }
 
     private int dp(int v) {

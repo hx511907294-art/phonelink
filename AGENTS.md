@@ -37,7 +37,7 @@
 - 登录必须采用账号密码一次登录（`POST /api/auth/login` 携带 `{ persistent: true }`）换取 365 天设备会话 Token 并同步写入 WebView `CookieManager`，**禁止在本地保存明文密码**，也禁止要求用户手动填写 `apiToken`。
 - `SettingsActivity` 已登录态仅作为「小米保活与通知引导页」（不重复展示登录输入框和退出按钮）；按返回键回到 `MainActivity` 时仅在 `RESULT_OK`（真实完成新登录）时重载首页，禁止无条件 `loadUrl("/")` 破坏返回栈。
 - 全屏来电响铃测试必须为延迟触发（如 5 秒后经 `KeepAliveService` 触发），供用户按电源键锁屏后实测。
-- 音频路由由 `AudioRouteHelper` 统一管控：来电响铃强制切 `MODE_RINGTONE` + 外放扬声器，短信通知前若无活动通话强制恢复 `MODE_NORMAL`，通话中通过 `PhoneLinkNative.setSpeakerphoneOn` 提供原生免提/听筒切换，通话结束立即 `clearCommunicationDevice()` 并恢复 `MODE_NORMAL`，严禁让听筒模式残留压低后续来电与短信音量。
+- 音频路由由 `AudioRouteHelper` 统一管控：来电响铃强制切 `MODE_RINGTONE` + 外放扬声器，短信通知前若无活动通话强制恢复 `MODE_NORMAL`，通话中通过 `PhoneLinkNative.setSpeakerphoneOn` 提供原生免提/听筒切换，通话结束立即 `clearCommunicationDevice()` 并恢复 `MODE_NORMAL`，严禁让听筒模式残留压低后续来电与短信音量。`AudioManager` 路由调用是可能长时间阻塞的同步 Binder 调用，只允许在 `AudioRouteHelper` 的后台串行线程执行；调用方只更新期望状态，由该线程按「通话 > 响铃 > 普通」对齐到最新状态，禁止在主线程或 JS Bridge 线程直接调用，也禁止另写延迟补设。
 - 每次发版必须递增 `client/app/build.gradle` 中的 `versionCode` 与 `versionName`，服务端 `/api/client/apk` 动态返回 `phonelink-client-v<versionName>.apk`，禁止使用固定无版本号文件名导致系统自动加 `(1)` 后缀；外壳内「设置」页必须提供「检查更新」交互（对比本地 `getVersionName()` 与服务端版本，仅在存在新版本且用户点击确认后才触发下载，已是最新时仅提示不下载）。
 - WebView 必须设置 `View.OVER_SCROLL_NEVER`（且 CSS 设置 `overscroll-behavior-y: none`），防止 Android 12+ 弹性过滚拉伸底部导航栏。
 - 应用图标使用标准 Android Adaptive Icon（`mipmap-anydpi-v26/ic_launcher.xml`），保持与 PWA `public/icon.svg` 视觉一致，禁止自带额外外圈图形。
